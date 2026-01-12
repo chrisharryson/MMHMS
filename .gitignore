@@ -1,0 +1,48 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyd
+*.pyo
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+
+# Local environment / machine-specific files
+.env
+.env.*
+env.txt
+
+# VS Code (optional)
+.vscode/
+
+# --- App runtime data ---
+# Backend stores uploads + transient data here
+backend/.data/
+backend/.secrets/
+backend/.env
+
+# --- Frontend ---
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# --- Large / generated artifacts ---
+# Research report (requested: do not commit)
+Reports/
+
+# Model weights can be very large; keep them out of GitHub unless using Git LFS
+weights/
+
+# Sample media files
+*.mp4
+*.webm
+*.wav
+
+# OS junk
+.DS_Store
+Thumbs.db

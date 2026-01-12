@@ -1,0 +1,9 @@
+numpy
+scipy
+torch
+torchvision
+transformers
+librosa
+opencv-python
+faster-whisper
+imageio-ffmpeg

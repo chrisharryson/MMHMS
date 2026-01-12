@@ -1,0 +1,8 @@
+Terminal 1 (Backend):
+
+Set-Location -Path "C:\Users\vasuja\Desktop\Projects\MMHMS\backend"; C:/Users/vasuja/Desktop/Projects/MMHMS/venv/Scripts/python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+
+Terminal 2 (Frontend):
+
+Set-Location -Path "C:\Users\vasuja\Desktop\Projects\MMHMS\frontend"; npm run dev -- --host 127.0.0.1 --port 5173
