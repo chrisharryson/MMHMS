@@ -1,40 +1,47 @@
-import { Routes, Route, Navigate, Link } from "react-router-dom";
-import { HomePage } from "@/pages/home";
+import { Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { AppShell } from "@/components/app-shell";
+import { WelcomePage } from "@/pages/welcome";
+import { LivePage } from "@/pages/live";
+import { UploadPage } from "@/pages/upload";
 import { DashboardPage } from "@/pages/dashboard";
-import { AssistantPage } from "@/pages/assistant";
-import { Button } from "@/components/ui/button";
+import { SessionsPage } from "@/pages/sessions";
+import { ReportsPage } from "@/pages/reports";
+import { SettingsPage } from "@/pages/settings";
+import { LoginPage } from "@/pages/login";
+import { getUsername } from "@/lib/user";
+
+function RequireUser() {
+  const [ready, setReady] = useState(false);
+  const [name, setName] = useState<string>("");
+
+  useEffect(() => {
+    setName(getUsername());
+    setReady(true);
+  }, []);
+
+  if (!ready) return null;
+  if (!name) return <Navigate to="/login" replace />;
+  return <Outlet />;
+}
 
 export default function App() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border/60 bg-card/30">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2">
-            <div className="text-sm font-semibold">MMHMS</div>
-            <div className="text-xs text-muted-foreground">Live multimodal monitoring</div>
-          </div>
-          <nav className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm">
-              <Link to="/">Home</Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm">
-              <Link to="/dashboard">Dashboard</Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm">
-              <Link to="/assistant">AI Bot</Link>
-            </Button>
-          </nav>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 py-6">
-        <Routes>
-          <Route path="/" element={<HomePage />} />
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<RequireUser />}>
+        <Route element={<AppShell />}>
+              <Route path="/" element={<Navigate to="/welcome" replace />} />
+              <Route path="/welcome" element={<WelcomePage />} />
+              <Route path="/live" element={<LivePage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/assistant" element={<AssistantPage />} />
+          <Route path="/upload" element={<UploadPage />} />
+          <Route path="/sessions" element={<SessionsPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
-    </div>
+        </Route>
+      </Route>
+    </Routes>
   );
 }

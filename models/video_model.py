@@ -3,22 +3,20 @@ import torchvision.transforms as T
 import cv2
 import numpy as np
 import os
-from torchvision.models import resnet18
+from torchvision.models import efficientnet_b0, EfficientNet_B0_Weights
 import torch.nn as nn
 import warnings
 warnings.filterwarnings('ignore')
 
 class FacialEmotionCNN(nn.Module):
-    """Facial emotion recognition model based on ResNet18"""
+    """Facial emotion recognition model based on EfficientNet-B0"""
     def __init__(self, num_classes=7):
         super().__init__()
-        self.backbone = resnet18(pretrained=True)
-        # Replace final layer for emotion classification
-        self.backbone.fc = nn.Sequential(
-            nn.Linear(512, 256),
-            nn.ReLU(),
+        self.backbone = efficientnet_b0(weights=EfficientNet_B0_Weights.DEFAULT)
+        in_features = self.backbone.classifier[1].in_features
+        self.backbone.classifier = nn.Sequential(
             nn.Dropout(0.4),
-            nn.Linear(256, num_classes)
+            nn.Linear(in_features, num_classes)
         )
     
     def forward(self, x):
@@ -30,16 +28,16 @@ def load_video_model():
         model = FacialEmotionCNN(num_classes=7)
         
         # Try to load pretrained weights
-        weight_path = "weights/video_model.pt"
+        weight_path = "weights/video_model_efficientnet.pt"
         if os.path.exists(weight_path):
             try:
                 model.load_state_dict(torch.load(weight_path, map_location='cpu'))
                 print(f"✓ Loaded video model weights from {weight_path}")
             except Exception as e:
                 print(f"⚠ Could not load weights: {e}")
-                print("Using pretrained ResNet18 backbone only")
+                print("Using pretrained EfficientNet-B0 backbone only")
         else:
-            print(f"⚠ No pretrained weights at {weight_path}, using ResNet18 backbone")
+            print(f"⚠ No pretrained weights at {weight_path}, using EfficientNet-B0 backbone")
         
         model.eval()
         return model

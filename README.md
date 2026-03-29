@@ -26,10 +26,10 @@ Notes:
 
 ### What you can do in the web app
 
-- **Live Capture (Home):** start webcam + mic capture; audio/video are streamed to the backend for rolling analysis.
-- **Live Transcript → Metrics (Home):** when browser speech recognition is available, spoken words appear in the text box and drive text analysis (debounced).
+- **Live Capture (Live):** start webcam + mic capture; audio/video are streamed to the backend for rolling analysis.
+- **Live Transcript → Metrics (Live):** when browser speech recognition is available, spoken words appear in the text box and drive text analysis (debounced).
 - **Dashboard:** view risk trend, alerts, transcript, chat history, and explainability (modality weights / individual scores if available).
-- **Assistant + Coach:** optional Gemini-backed assistant (Assistant page) and a Home “AI Support Coach” card that generates supportive suggestions from aggregated signals.
+- **Assistant + Coach:** local AI support coach (default: Ollama) that generates supportive suggestions from aggregated signals.
 
 ### 1) Start the backend (PowerShell)
 
@@ -66,9 +66,12 @@ Open the app:
 
 ### Pages
 
-- `/` **Home**: live webcam+mic capture, live transcript → text analysis (debounced), and a live analysis JSON panel
-- `/assistant` **Assistant**: chat UI backed by server-side Gemini (optional)
+- `/` redirects to `/live`
+- `/live` **Live**: live webcam+mic capture, live transcript → text analysis (debounced), and a live analysis JSON panel
 - `/dashboard` **Dashboard**: risk trend, alerts, transcript, chat history, and explainability visuals
+- `/sessions` **Sessions**: session list and reset controls
+- `/reports` **Reports**: stored reports and exports
+- `/settings` **Settings**: backend/API base and AI (LLM) status
 
 ### Core API endpoints
 
@@ -77,21 +80,38 @@ Open the app:
 - `POST /analyze/text`
 - `POST /stream/audio`
 - `POST /stream/video`
-- `GET /settings/gemini`
-- `POST /settings/gemini`
+- `GET /settings/llm`
 - `POST /chat`
 
-### Gemini key (for Assistant)
+### Free AI backend (recommended): Ollama (local)
 
-The browser **does not** call Gemini directly. You have two options:
+This project can run the AI Support Coach for free using a **local LLM via Ollama**.
 
-1) **In the UI**: open the **Assistant** page and paste your Gemini API key (backend stores it under `backend/.secrets/gemini.json`).
-2) **Via environment**: create `backend/.env` and set:
+1) Install Ollama: https://ollama.com
+
+2) Pull a model (recommended default):
+
+```powershell
+ollama pull qwen2.5:1.5b-instruct
+```
+
+If you have 8GB+ RAM and want higher quality, you can use:
+
+```powershell
+ollama pull llama3.1:8b
+```
+
+3) Ensure `backend/.env` contains:
 
 ```env
-GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=gemini-1.5-flash
+LLM_PROVIDER=ollama
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen2.5:1.5b-instruct
 ```
+
+Notes:
+- No API key is required.
+- If you pick a different model, update `OLLAMA_MODEL`.
 
 ### Safety note (important)
 
@@ -112,7 +132,7 @@ GEMINI_MODEL=gemini-1.5-flash
 - Added a **Dashboard** with trend visualization, KPI tiles, alerts, transcript, chat history, and fusion explainability (e.g., modality weights).
 
 ### AI Support Coach (Home)
-- Added an “AI Support Coach” card on **Home** that can generate supportive suggestions based on **aggregated analysis signals** (Gemini optional).
+- Added an “AI Support Coach” experience that can generate supportive suggestions based on **aggregated analysis signals** (LLM via Ollama).
 
 ### 1. **Enhanced Model Architecture** 
 - **Audio Model**: Deeper CNN with batch normalization, comprehensive acoustic feature extraction (MFCCs, pitch, energy, voice quality)
@@ -151,7 +171,7 @@ GEMINI_MODEL=gemini-1.5-flash
 - **Responsive React UI** with Tailwind and reusable UI primitives
 - **Live capture panel** (camera + mic) with rolling uploads
 - **Dashboard visualizations** (trend chart, KPIs, modality bars)
-- **Non-diagnostic messaging** and clearer error states (e.g., Gemini not configured)
+- **Non-diagnostic messaging** and clearer error states (e.g., LLM unavailable / model missing)
 
 ## 📦 Streamlit prototype (legacy)
 
@@ -163,12 +183,12 @@ The underlying ML modules remain available for research usage via the Python cod
 
 1. Start backend + frontend (see Run steps above).
 2. Open `http://127.0.0.1:5173`.
-3. On **Home**:
+3. On **Live**:
     - Click **Start** in **Live Capture** to stream audio/video.
     - If live transcription is supported by your browser, speak and watch words appear in the text box.
     - Text analysis runs automatically after brief pauses (debounced), or you can click **Analyze Text**.
 4. Open **Dashboard** to view trend/alerts/explainability.
-5. (Optional) Configure Gemini in **Assistant**, then use Assistant/Coach.
+5. Use the coach/chat features (powered by the configured local LLM via Ollama).
 
 Notes:
 - Text is **not mandatory** for audio/video analysis; fusion will still update with missing text.
@@ -311,7 +331,6 @@ For issues, questions, or suggestions, please open an issue in the repository.
     - Use `python -m uvicorn app.main:app --app-dir backend ...` (from repo root), or run uvicorn from inside `backend/`.
 - **Audio/video streaming fails:**
     - Ensure FFmpeg is available on PATH, or allow `imageio-ffmpeg` to download binaries.
-- **Gemini not configured:**
-    - Open `/assistant` and set the key, or create `backend/.env` with `GEMINI_API_KEY=...`.
+
 
 Built with PyTorch/Transformers for ML, FastAPI for backend, and React/Vite/Tailwind for the web UI.

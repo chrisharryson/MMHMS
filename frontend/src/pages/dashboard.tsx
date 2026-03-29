@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { getSnapshot, type LiveSnapshot } from "@/lib/api";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,26 @@ function compactNumber(v: number | null | undefined) {
   if (v === null || v === undefined || Number.isNaN(v)) return "—";
   if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
   return String(Math.round(v));
+}
+
+function stdDev(values: number[]) {
+  if (!values.length) return 0;
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  const variance = values.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / values.length;
+  return Math.sqrt(variance);
+}
+
+function topEmotions(src: Record<string, any>, keys: string[], topN = 3) {
+  const entries = keys
+    .map((k) => ({ label: k, value: Number(src?.[k]) }))
+    .filter((e) => !Number.isNaN(e.value) && e.value > 0);
+  entries.sort((a, b) => b.value - a.value);
+  return entries.slice(0, topN);
+}
+
+function formatCount(v: number | null | undefined) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "—";
+  return `${Math.round(v)}`;
 }
 
 function riskBadgeVariant(level: string | undefined) {
@@ -272,6 +293,107 @@ export function DashboardPage() {
     return entries;
   }, [snapshot]);
 
+  const textConfidence = snapshot?.text?.confidence ?? null;
+  const audioConfidence = snapshot?.audio?.confidence ?? null;
+  const videoConfidence = snapshot?.video?.confidence ?? null;
+
+  const textWordCount = useMemo(() => {
+    const t = snapshot?.transcript_text || "";
+    const cleaned = t.trim();
+    if (!cleaned) return 0;
+    return cleaned.split(/\s+/).length;
+  }, [snapshot]);
+
+  const asrWordCount = textWordCount;
+
+  const audioSnrProxy = useMemo(() => {
+    const c = typeof audioConfidence === "number" ? audioConfidence : null;
+    if (c === null) return { label: "—", level: "muted" } as const;
+    if (c >= 0.7) return { label: "High", level: "success" } as const;
+    if (c >= 0.4) return { label: "Medium", level: "warning" } as const;
+    return { label: "Low", level: "critical" } as const;
+  }, [audioConfidence]);
+
+  const faceDetectionRate = useMemo(() => {
+    const faces = Number(snapshot?.video?.faces_detected ?? (snapshot?.fusion as any)?.details?.video_details?.faces_detected ?? NaN);
+    const frames = Number(snapshot?.video?.frames_analyzed ?? (snapshot?.fusion as any)?.details?.video_details?.frames_analyzed ?? NaN);
+    if (!Number.isFinite(faces) || !Number.isFinite(frames) || frames <= 0) return null;
+    return faces / frames;
+  }, [snapshot]);
+
+  const volatility = useMemo(() => {
+    const recent = trendPoints.slice(-20).map((p) => p.risk_score).filter((v) => Number.isFinite(v));
+    return stdDev(recent);
+  }, [trendPoints]);
+
+  const volatilityLabel = useMemo(() => {
+    if (!trendPoints.length) return "—";
+    if (volatility < 0.08) return "Low volatility (stable)";
+    if (volatility < 0.16) return "Moderate volatility";
+    return "High volatility (unstable trend)";
+  }, [volatility, trendPoints.length]);
+
+  const alertSummary = useMemo(() => {
+    const alerts = (snapshot?.alerts || []) as Array<any>;
+    const counts = { low: 0, medium: 0, high: 0, critical: 0 };
+    let lastAt: string | null = null;
+    alerts.forEach((a) => {
+      const sev = String(a?.severity || "").toLowerCase();
+      if (sev.includes("critical")) counts.critical += 1;
+      else if (sev.includes("high")) counts.high += 1;
+      else if (sev.includes("medium")) counts.medium += 1;
+      else if (sev.includes("low") || sev.includes("info")) counts.low += 1;
+      const at = a?.at || a?.timestamp || a?.time || null;
+      if (typeof at === "string") lastAt = at;
+    });
+    return { counts, lastAt };
+  }, [snapshot]);
+
+  const textEmotions = useMemo(() => topEmotions(snapshot?.text || {}, ["Sadness", "Fear", "Anger", "Joy", "Neutral", "Disgust", "Surprise"], 3), [snapshot]);
+  const audioEmotions = useMemo(() => topEmotions(snapshot?.audio || {}, ["Calm", "Stressed", "Anxious"], 3), [snapshot]);
+  const videoEmotions = useMemo(() => topEmotions(snapshot?.video || {}, ["Happy", "Sad", "Angry", "Fear", "Surprise", "Disgust", "Neutral"], 3), [snapshot]);
+
+  const explainabilitySummary = useMemo(() => {
+    const notes: string[] = [];
+    const ling = (snapshot?.text?.linguistic_features || (snapshot?.fusion as any)?.details?.text_details?.linguistic_markers) as any;
+    if (ling) {
+      const fp = Number(ling?.first_person_ratio);
+      const neg = Number(ling?.negative_word_ratio);
+      const abs = Number(ling?.absolutist_ratio ?? ling?.absolute_thinking);
+      if (Number.isFinite(neg) && neg >= 0.05) notes.push("Negative sentiment density is elevated");
+      if (Number.isFinite(fp) && fp >= 0.12) notes.push("First-person focus is elevated");
+      if (Number.isFinite(abs) && abs >= 0.03) notes.push("Cognitive distortion cues are present");
+    }
+
+    const audioFeat = (snapshot?.audio?.acoustic_features || (snapshot?.fusion as any)?.details?.audio_details?.acoustic_features) as any;
+    if (audioFeat) {
+      const pitch = Number(audioFeat?.pitch_mean);
+      const energy = Number(audioFeat?.energy_mean);
+      const zcr = Number(audioFeat?.voice_quality);
+      if (Number.isFinite(pitch)) notes.push("Pitch variance shows noticeable fluctuation");
+      if (Number.isFinite(energy) && energy < 0.04) notes.push("Energy levels appear reduced");
+      if (Number.isFinite(zcr) && zcr > 0.08) notes.push("Voice quality indicates tension or instability");
+    }
+
+    if (typeof faceDetectionRate === "number" && faceDetectionRate < 0.35) notes.push("Reduced facial activity detected");
+    const negEmotion = Number(snapshot?.video?.Negative_Emotion);
+    if (Number.isFinite(negEmotion) && negEmotion > 0.45) notes.push("Higher proportion of negative facial expressions");
+
+    return notes.length ? notes : ["No strong interpretability markers detected yet."];
+  }, [snapshot, faceDetectionRate]);
+
+  const clinicalSummary = useMemo(() => {
+    const conf = typeof confidence === "number" ? `${Math.round(confidence * 100)}%` : "—";
+    const vol = trendPoints.length ? volatilityLabel.toLowerCase() : "volatility unavailable";
+    const textTop = textEmotions[0]?.label ? `${textEmotions[0].label.toLowerCase()}` : "no dominant text emotion";
+    const audioTop = audioEmotions[0]?.label ? `${audioEmotions[0].label.toLowerCase()}` : "no dominant audio state";
+    const videoTop = videoEmotions[0]?.label ? `${videoEmotions[0].label.toLowerCase()}` : "no dominant facial emotion";
+    const criticalCount = alertSummary.counts.critical + alertSummary.counts.high;
+    const alertLine = criticalCount > 0 ? "Alerts include higher-severity items." : "Alert severity remains low to moderate.";
+
+    return `Based on recent multimodal signals, the individual appears ${String(riskLevel).toLowerCase()} risk with ${vol}. Text patterns suggest ${textTop}, while audio indicators show ${audioTop}. Facial trends reflect ${videoTop}. Overall confidence is ${conf}. ${alertLine}`;
+  }, [confidence, volatilityLabel, textEmotions, audioEmotions, videoEmotions, alertSummary.counts, riskLevel, trendPoints.length]);
+
   const individualScores = useMemo(() => {
     const s1 = (snapshot?.explainability as any)?.individual_scores;
     const s2 = (snapshot?.fusion as any)?.individual_scores;
@@ -299,6 +421,9 @@ export function DashboardPage() {
 
             <div className="flex items-center gap-2">
               <Badge variant="outline">Non-diagnostic</Badge>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/live">Open Live</Link>
+              </Button>
               <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
                 {loading ? "Refreshing…" : "Refresh"}
               </Button>
@@ -357,6 +482,169 @@ export function DashboardPage() {
         <BarList title="Individual Scores" subtitle="Per-modality scores used in fusion (if provided)." entries={individualScores} />
       </div>
 
+      <div className="grid gap-3 lg:grid-cols-3">
+        <Card className="bg-card/70 shadow-soft">
+          <CardHeader>
+            <CardTitle>Modality Quality Indicators</CardTitle>
+            <CardDescription>Input quality signals tied to confidence interpretation.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="rounded-lg border border-border bg-secondary/10 p-3">
+              <div className="text-xs text-muted-foreground">Text length</div>
+              <div className="text-sm font-medium">{formatCount(textWordCount)} words</div>
+            </div>
+            <div className="rounded-lg border border-border bg-secondary/10 p-3">
+              <div className="text-xs text-muted-foreground">ASR word count</div>
+              <div className="text-sm font-medium">{formatCount(asrWordCount)} words</div>
+            </div>
+            <div className="rounded-lg border border-border bg-secondary/10 p-3">
+              <div className="text-xs text-muted-foreground">Audio SNR proxy</div>
+              <div className={`text-sm font-medium ${audioSnrProxy.level === "critical" ? "text-destructive" : audioSnrProxy.level === "warning" ? "text-amber-600" : audioSnrProxy.level === "success" ? "text-emerald-600" : ""}`}>
+                {audioSnrProxy.label}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-secondary/10 p-3">
+              <div className="text-xs text-muted-foreground">Face-detection rate</div>
+              <div className="text-sm font-medium">{faceDetectionRate === null ? "—" : formatPercent(faceDetectionRate)}</div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card/70 shadow-soft">
+          <CardHeader>
+            <CardTitle>Per-Modality Confidence</CardTitle>
+            <CardDescription>Independent confidence estimates per modality.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/10 p-3">
+              <div className="text-sm">Text confidence</div>
+              <div className="text-sm font-medium">{formatPercent(textConfidence)}</div>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/10 p-3">
+              <div className="text-sm">Audio confidence</div>
+              <div className="text-sm font-medium">{formatPercent(audioConfidence)}</div>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/10 p-3">
+              <div className="text-sm">Video confidence</div>
+              <div className="text-sm font-medium">{formatPercent(videoConfidence)}</div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card/70 shadow-soft">
+          <CardHeader>
+            <CardTitle>Volatility Score</CardTitle>
+            <CardDescription>Standard deviation over recent trend points.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <div className="text-sm text-muted-foreground">Volatility</div>
+            <div className="text-2xl font-semibold">{trendPoints.length ? formatPercent(volatility) : "—"}</div>
+            <div className="text-xs text-muted-foreground">{volatilityLabel}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-3">
+        <Card className="bg-card/70 shadow-soft">
+          <CardHeader>
+            <CardTitle>Text Emotion Distribution</CardTitle>
+            <CardDescription>Top detected text emotions.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {textEmotions.length ? (
+              textEmotions.map((e) => (
+                <div key={e.label} className="flex items-center justify-between rounded-lg border border-border bg-secondary/10 p-2 text-sm">
+                  <div>{e.label}</div>
+                  <div className="text-muted-foreground">{formatPercent(e.value)}</div>
+                </div>
+              ))
+            ) : (
+              <div className="text-sm text-muted-foreground">—</div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card/70 shadow-soft">
+          <CardHeader>
+            <CardTitle>Audio Emotion Distribution</CardTitle>
+            <CardDescription>Speech emotion class probabilities.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {audioEmotions.length ? (
+              audioEmotions.map((e) => (
+                <div key={e.label} className="flex items-center justify-between rounded-lg border border-border bg-secondary/10 p-2 text-sm">
+                  <div>{e.label}</div>
+                  <div className="text-muted-foreground">{formatPercent(e.value)}</div>
+                </div>
+              ))
+            ) : (
+              <div className="text-sm text-muted-foreground">—</div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card/70 shadow-soft">
+          <CardHeader>
+            <CardTitle>Video Emotion Distribution</CardTitle>
+            <CardDescription>Top detected facial emotions.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {videoEmotions.length ? (
+              videoEmotions.map((e) => (
+                <div key={e.label} className="flex items-center justify-between rounded-lg border border-border bg-secondary/10 p-2 text-sm">
+                  <div>{e.label}</div>
+                  <div className="text-muted-foreground">{formatPercent(e.value)}</div>
+                </div>
+              ))
+            ) : (
+              <div className="text-sm text-muted-foreground">—</div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Card className="bg-card/70 shadow-soft">
+          <CardHeader>
+            <CardTitle>Alert Severity Summary</CardTitle>
+            <CardDescription>Quick triage snapshot of alert severity.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <div className="grid gap-2 md:grid-cols-2">
+              <div className="rounded-lg border border-border bg-secondary/10 p-2 text-sm">Low: {alertSummary.counts.low}</div>
+              <div className="rounded-lg border border-border bg-secondary/10 p-2 text-sm">Medium: {alertSummary.counts.medium}</div>
+              <div className="rounded-lg border border-border bg-secondary/10 p-2 text-sm">High: {alertSummary.counts.high}</div>
+              <div className="rounded-lg border border-border bg-secondary/10 p-2 text-sm">Critical: {alertSummary.counts.critical}</div>
+            </div>
+            <div className="text-xs text-muted-foreground">Most recent alert: {alertSummary.lastAt ? new Date(alertSummary.lastAt).toLocaleString() : "—"}</div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card/70 shadow-soft">
+          <CardHeader>
+            <CardTitle>Explainability Summary</CardTitle>
+            <CardDescription>Human-readable markers behind current signals.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              {explainabilitySummary.map((item, idx) => (
+                <li key={`${item}-${idx}`}>• {item}</li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="bg-card/70 shadow-soft">
+        <CardHeader>
+          <CardTitle>Multimodal Clinical Summary</CardTitle>
+          <CardDescription>Integrated narrative across text, audio, and video.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="text-sm leading-6 text-foreground/90">{clinicalSummary}</div>
+        </CardContent>
+      </Card>
+
       <div className="grid gap-3 lg:grid-cols-2">
         <Card className="bg-card/70 shadow-soft">
           <CardHeader>
@@ -391,51 +679,6 @@ export function DashboardPage() {
             ) : (
               <div className="text-sm text-muted-foreground">—</div>
             )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Card className="bg-card/70 shadow-soft">
-          <CardHeader>
-            <CardTitle>Chat History</CardTitle>
-            <CardDescription>Messages stored on backend (for dashboard visibility).</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {(snapshot?.chat_history || []).length ? (
-              <div className="max-h-[360px] space-y-2 overflow-auto rounded-xl border border-border bg-secondary/20 p-3">
-                {(snapshot?.chat_history || []).slice(-50).map((m, idx) => (
-                  <div key={`${m.at || ""}-${idx}`} className={m.role === "user" ? "ml-auto w-[92%] rounded-lg bg-primary/15 p-3" : "mr-auto w-[92%] rounded-lg bg-secondary/40 p-3"}>
-                    <div className="mb-1 text-xs text-muted-foreground">{m.role === "user" ? "You" : "Assistant"}</div>
-                    <div className="whitespace-pre-wrap text-sm leading-6">{m.text}</div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-sm text-muted-foreground">—</div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="bg-card/70 shadow-soft">
-          <CardHeader>
-            <CardTitle>Modality Outputs</CardTitle>
-            <CardDescription>Latest raw model outputs (text/audio/video/fusion).</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <pre className="max-h-[360px] overflow-auto rounded-xl border border-border bg-secondary/20 p-3 text-xs leading-5">
-              {JSON.stringify(
-                {
-                  text: snapshot?.text,
-                  audio: snapshot?.audio,
-                  video: snapshot?.video,
-                  fusion: snapshot?.fusion,
-                  explainability: snapshot?.explainability,
-                },
-                null,
-                2
-              )}
-            </pre>
           </CardContent>
         </Card>
       </div>

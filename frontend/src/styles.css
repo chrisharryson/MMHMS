@@ -1,77 +1,115 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Fraunces:wght@500;600;700&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --radius: 14px;
+    --radius: 12px;
 
-    /* Kiwi palette (light): bright, fresh, high-contrast */
-    --background: 120 30% 97%;
-    --foreground: 145 30% 12%;
+    --font-heading: "Fraunces", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-subheading: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-    --card: 120 30% 99%;
-    --card-foreground: 145 30% 12%;
+    /* Healthcare-grade calm palette */
+    --background: 270 40% 98%;
+    --foreground: 255 18% 18%;
 
-    --muted: 120 18% 92%;
-    --muted-foreground: 145 14% 38%;
+    --card: 270 30% 99%;
+    --card-foreground: 255 18% 18%;
 
-    --border: 120 14% 86%;
-    --input: 120 14% 86%;
-    --ring: 132 75% 40%;
+    --muted: 270 30% 96%;
+    --muted-foreground: 260 10% 45%;
 
-    --primary: 132 70% 36%;
-    --primary-foreground: 120 30% 98%;
+    --border: 270 20% 88%;
+    --input: 270 20% 92%;
+    --ring: 265 70% 72%;
 
-    --secondary: 120 18% 92%;
-    --secondary-foreground: 145 30% 16%;
+    /* Primary: Pastel Purple */
+    --primary: 265 70% 72%;
+    --primary-foreground: 0 0% 100%;
 
-    --accent: 95 75% 36%;
-    --accent-foreground: 120 30% 98%;
+    /* Secondary / Accent: Light Lavender */
+    --secondary: 270 35% 88%;
+    --secondary-foreground: 255 18% 18%;
 
-    --destructive: 0 72% 50%;
-    --destructive-foreground: 120 30% 98%;
+    --accent: 275 35% 90%;
+    --accent-foreground: 255 18% 18%;
+
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 100%;
   }
 
   .dark {
-    /* Kiwi palette (dark): deep green background, kiwi primary, lime accent */
-    --background: 145 30% 7%;
-    --foreground: 120 20% 96%;
+    --background: 260 18% 12%;
+    font-family: var(--font-body);
 
-    --card: 145 28% 10%;
-    --card-foreground: 120 20% 96%;
+    --card: 260 18% 16%;
+    --card-foreground: 0 0% 96%;
 
-    --muted: 145 18% 16%;
-    --muted-foreground: 145 10% 72%;
+    --muted: 260 14% 22%;
+    --muted-foreground: 260 8% 70%;
 
-    --border: 145 18% 18%;
-    --input: 145 18% 18%;
-    --ring: 132 80% 60%;
+    --border: 260 14% 24%;
+    font-family: var(--font-heading);
+    --ring: 244 100% 69%;
 
-    --primary: 132 70% 45%;
-    --primary-foreground: 145 35% 10%;
+    --primary: 244 100% 69%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 145 18% 16%;
-    --secondary-foreground: 120 20% 96%;
+    --secondary: 270 30% 45%;
+    --secondary-foreground: 0 0% 100%;
 
-    --accent: 95 70% 45%;
-    --accent-foreground: 145 35% 10%;
+    --accent: 275 35% 48%;
+    --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 72% 55%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 70% 55%;
+    --destructive-foreground: 0 0% 100%;
   }
 
   body {
     @apply bg-background text-foreground;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 15.5px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    background: linear-gradient(180deg, hsl(270, 40%, 98%) 0%, hsl(275, 35%, 96%) 100%);
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: "Fraunces", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: -0.01em;
+  }
+
+  .dark body {
+    background: linear-gradient(180deg, hsl(260, 18%, 12%) 0%, hsl(260, 18%, 10%) 100%);
   }
 }
 
 @layer utilities {
-  .glass {
-    background:
-      radial-gradient(1200px circle at 20% 0%, hsl(var(--primary) / 0.12), transparent 45%),
-      radial-gradient(800px circle at 80% 10%, hsl(var(--accent) / 0.10), transparent 40%),
-      hsl(var(--background) / 0.10);
-    border: 1px solid hsl(var(--border) / 0.7);
+  .font-heading {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
   }
+
+  .font-subheading {
+    font-family: var(--font-subheading);
+  }
+
+  .font-body {
+    font-family: var(--font-body);
+  }
+
+  .glass {
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+  }
+
+    .dark .glass {
+      background: rgba(20, 20, 30, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
 }

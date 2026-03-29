@@ -9,7 +9,7 @@ def load_text_model():
     """Load text sentiment/emotion model optimized for mental health"""
     try:
         # Use a model better suited for emotion/sentiment analysis
-        model_name = "distilbert-base-uncased-finetuned-sst-2-english"
+        model_name = "textattack/deberta-v3-base-SST-2"
         tokenizer = AutoTokenizer.from_pretrained(model_name)
         model = AutoModelForSequenceClassification.from_pretrained(model_name)
         

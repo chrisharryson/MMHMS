@@ -1,12 +1,9 @@
 from __future__ import annotations
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.paths import ensure_repo_on_path
-
 
 ensure_repo_on_path()
 

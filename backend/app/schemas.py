@@ -41,6 +41,8 @@ class ContextResponse(BaseModel):
 
 
 class LiveSnapshot(BaseModel):
+    session_id: str | None = None
+    updated_at: datetime | None = None
     transcript_text: str | None = None
     chat_history: list[dict[str, Any]] | None = None
     text: dict[str, Any] | None = None
@@ -53,14 +55,26 @@ class LiveSnapshot(BaseModel):
     explainability: dict[str, Any] | None = None
 
 
-class GeminiSettingsRequest(BaseModel):
-    api_key: str = Field(min_length=10)
+class SessionSummary(BaseModel):
+    session_id: str
+    created_at: datetime
+    updated_at: datetime
 
 
-class GeminiSettingsStatus(BaseModel):
+class SessionsListResponse(BaseModel):
+    sessions: list[SessionSummary]
+
+
+class SessionResetResponse(BaseModel):
+    session_id: str
+    updated_at: datetime
+
+class LLMSettingsStatus(BaseModel):
     configured: bool
-    source: Literal["env", "stored", "none"]
+    source: Literal["env", "none", "local"]
+    provider: Literal["ollama"] | str
     model: str
+    base_url: str | None = None
 
 
 class ChatRequest(BaseModel):
