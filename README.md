@@ -1,4 +1,4 @@
-# 🧠 Multimodal Mental Health Monitoring System (MMHMS)
+#  Multimodal Mental Health Monitoring System (MMHMS)
 
 An AI-powered research prototype that analyzes **text**, **speech**, and **facial expressions** to produce **non-diagnostic** distress/risk indicators using multimodal deep learning.
 
@@ -8,7 +8,7 @@ This repository includes:
 - **Frontend UI:** React + Vite app in `frontend/`
 - **Research paper:** `Reports/RESEARCH_PAPER.md`
 
-## ▶️ Run (FastAPI Backend + React Frontend)
+##  Run (FastAPI Backend + React Frontend)
 
 This repo includes a full-stack app:
 
